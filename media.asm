@@ -9,9 +9,6 @@ phase: db 0
 ; Predict the final camera. A full revolution leaves the active view
 ; intact. No I/O is needed even though the wire renderer is running.
 loadwire:
-    ld hl,PONDEX
-    ld (finish.service+1),hl
-    ld (dzx0.music+1),hl
     ld a,(spin)
     inc a
     cp 24

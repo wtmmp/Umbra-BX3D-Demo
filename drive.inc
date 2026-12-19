@@ -44,12 +44,12 @@ retry:
     bit 3,a
     jr nz,.seek
     ; A physical seek or motor start can outlast a sixteenth note.
-    ; Sample the PIT during the wait. The bootstrap's sound is a RET.
+    ; Account for 256 polls at a time. The bootstrap's sound is a RET.
     ld a,l
     or a
     jr nz,.tickdone
     push hl
-    call sound
+    call seektime
     pop hl
 .tickdone:
     dec hl
@@ -122,15 +122,12 @@ finish:
     and 0c0h
     cp 0c0h
     jr z,.end
-    push hl
-    call sound
-    pop hl
     ld a,l
-    or a
+    and 63
     jr nz,.skip
     push hl
 .service:
-    call sound
+    call xfertime
     pop hl
 .skip:
     dec hl

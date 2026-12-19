@@ -18,9 +18,11 @@ entry:
     ld (hl),0
     ldir
     di
-    call timer
     call getview
-    call timer
+    ld hl,0
+    ld (mtime),hl
+    ld a,0c3h
+    ld (sound),a           ; enable the single note sender after boot
 restart:
     call newgame
     mark 0dbh
@@ -30,7 +32,7 @@ loop:
     call input
     ld a,(paused)
     or a
-    jr nz,.hold
+    jr nz,.pause
     prof 10
     call world
     call GAME+33           ; the player's feet: jumping, falling, landing
@@ -42,6 +44,12 @@ loop:
     call STARS+3
     call GAME+3
     prof 0
+    jr .hold
+.pause:
+    ld b,142               ; ~2048 cycles per music tick, still poll the keyboard
+    djnz $
+    ld a,1
+    call charge
 .hold:
     call sound
     mark 0d8h
@@ -80,7 +88,7 @@ dzx0:
     push de
     call pump
 .music:
-    call sound
+    call unpackbeat
     pop de
     pop hl
     ld bc,0
@@ -123,30 +131,28 @@ dzx0:
     jr .loop
 
 ; ---------------------------------------------------------------- time, keys, sound
-; PIT channel 2 only serves the absent 16-bit card. Free running at 500 kHz.
-timer:
-    ld a,0b4h
-    out (83h),a
-    xor a
-    out (82h),a
-    out (82h),a
-    ld (past),a
-    ret
+; The game runs with interrupts disabled. Do not depend on a live
+; external counter. Account for measured Z80 work in 2048-cycle units.
+; Music takes short samples throughout an update. Physics takes one
+; 16-bit difference, clamped to protect the collision step.
 clock:
-    ld a,80h
-    out (83h),a
-    in a,(82h)
-    in a,(82h)             ; 512 us steps, counting down
-    ld b,a
-    ld a,(past)
-    sub b
-    ld c,a
-    ld a,b
-    ld (past),a
-    ld a,c
+    ld hl,(mtime)
+    ld de,(past)
+    ld (past),hl
+    or a
+    sbc hl,de
+    ld a,h
+    or a
+    ld a,200
+    jr nz,.set
+    ld a,l
+    cp 8
+    jr nc,$+4
+    ld a,8
     cp 200                 ; never let one slow frame teleport anybody
     jr c,$+4
     ld a,200
+.set:
     ld (dt),a
     ; 4 ms and 16 ms steps, carrying the remainders
     ld hl,left8
@@ -180,7 +186,8 @@ clock:
 left8: db 0
 left32: db 0
 dt32: db 0
-past: db 0
+past: dw 0
+mtime: dw 0
 dt: db 0
 dt8: db 0
 input:
@@ -316,43 +323,23 @@ spin: db 0               ; views still to go in a full orbit
 demo: db 1
 paused: db 0
 mute: db 0
-; The keyboard controller plays one note at a time: a length, then a pitch.
-tone:
-    ld (pitch),a
-    ld a,(mute)
-    or a
-    ret nz
-    ld a,(pending)
-    or a
-    ret nz
-    ld a,3
-    ld (pending),a
+; Never interleave effects with a multibyte keyboard sound command.
+tone: ret
+sound: ret                 ; patched to JP after getview
+    dw PONDEX
+; Add A ticks. Preserve all registers except AF, including across
+; video and disk service points. Wrap of the 16-bit counter is intended.
+charge:
+    push hl
+    ld hl,mtime
+    add a,(hl)
+    ld (hl),a
+    jr nc,.done
+    inc hl
+    inc (hl)
+.done:
+    pop hl
     ret
-sound:
-    ld a,(pending)
-    or a
-    ret z
-    in a,(41h)
-    and 2
-    ret nz
-    ld a,(pending)
-    dec a
-    ld (pending),a
-    jr z,.length
-    dec a
-    ld a,(pitch)
-    jr z,.send
-    ld a,6
-    jr .send
-.length:
-    ld a,35
-.send:
-    out (41h),a
-    ret
-pending: db 0
-pitch: db 0
-notelen equ sound.length+1  ; game.asm's music sets how long a note sounds
-
     include "fight.asm"
     include "math.asm"
 
@@ -434,6 +421,17 @@ fullpair:
     ret
     endmodule
 ; The projection cache lives in the alignment gap before the square tables.
+basebeat:
+    ld a,(demo)
+    add a,a
+    add a,8
+    ld b,a
+    ld a,(walk)
+    inc a
+    ld a,b
+    jp z,charge
+    add a,3
+    jp charge
 endcore:
     assert previous+124<=squares
     assert endcore<=MASKS
@@ -445,6 +443,35 @@ endcore:
     module stage
     include "repaint.asm"
     endmodule
+; Service points in the wire sweep, DMA waits and decompressor.
+linebeat:
+    ld a,12
+    jr beat
+seektime:
+    ld a,9
+    jr beat
+xfertime:
+    ld a,4
+    jr beat
+unpackbeat:
+    ld a,5
+    jr beat
+paintbeat:
+    ld a,9
+beat:
+    call charge
+    jp sound
+; Each dirty cell is one 16 x 8 word tile. RW and RH are nonzero.
+cellbeat:
+    ld a,(RW)
+    ld b,a
+    ld a,(RH)
+    ld c,a
+    xor a
+.row:
+    add a,c
+    djnz .row
+    jp charge
 wireend:
     ent
     assert wireend<=0d800h

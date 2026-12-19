@@ -344,6 +344,8 @@ layer:
     ld a,(ix+O_Z)
     ld (AZ),a
     prof 3
+    ld a,7
+    call charge
     call cel.overlay
     prof 4
     call VSTAMP
@@ -351,6 +353,7 @@ layer:
     ret
 ; The buffer goes out column by column: even lines, then odd lines.
 stream:
+    call cellbeat
     ld a,(RY0)
     ld l,a
     ld h,0
@@ -465,7 +468,7 @@ swing:
     ld b,a
     ld a,b
     call VPAINT
-    call PONDEX
+    call paintbeat
     ld ix,OBJ
     ld b,NOBJ
 .obj:

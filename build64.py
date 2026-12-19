@@ -167,7 +167,7 @@ def main():
     assert set(back)==set(files) and all(back[n][:len(f)]==f for n,f in files.items())
     (B/'angles.bin').write_bytes(back['ANGLES.BIN'])
     assert len(raw)==327680 and used<=311296
-    filename = 'ORBIT64C.IMD' if os.environ.get('DMV_SYSTEM_IMAGE') else 'ORBIT64C-DATA.IMD'
+    filename = 'ORBIT64P.IMD' if os.environ.get('DMV_SYSTEM_IMAGE') else 'ORBIT64P-DATA.IMD'
     (R/'dist'/filename).write_bytes(imd)
     report=dict(program=len(com),loader=len(packed),angles=len(blob),disk_used=used,disk_free=311296-used,logical=len(raw),sha256=hashlib.sha256(imd).hexdigest())
     print(report)

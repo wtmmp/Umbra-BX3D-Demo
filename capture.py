@@ -11,7 +11,7 @@ def export(d, out, log, wake=False):
         skip = max(0, round((splash - .32) / PERIOD))
     n -= skip
     first += skip * PERIOD
-    filename = 'Wake.mp4' if wake else 'Orbit64Crown.mp4'
+    filename = 'Wake.mp4' if wake else 'Orbit64Pulse.mp4'
     vf = ('crop=192:120:160:224,scale=1920:1440:flags=neighbor,setsar=1' if wake else 'scale=1920:1200:flags=neighbor,setsar=5/6') + ',format=yuv420p'
     with wave.open(str(d / 'speaker.wav'), 'rb') as w:
         hz, ch = w.getframerate(), w.getnchannels(); w.setpos(min(w.getnframes(), round(first * hz)))

@@ -10,12 +10,12 @@ motor:
     bit 2,a
     jr nz,.ready
     ; A physical seek or motor start can outlast a sixteenth note.
-    ; Sample the PIT during the wait. The bootstrap's sound is a RET.
+    ; Account for 256 polls at a time. The bootstrap's sound is a RET.
     ld a,l
     or a
     jr nz,.tickdone
     push hl
-    call sound
+    call seektime
     pop hl
 .tickdone:
     dec hl

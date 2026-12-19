@@ -40,6 +40,8 @@ tracks:
     djnz tracks
     ret
 sound: ret
+seektime equ sound
+xfertime equ sound
     include "drive.inc"
     module mesh
     include "motor.inc"

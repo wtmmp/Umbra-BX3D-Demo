@@ -7,7 +7,7 @@ of 20.48 ms. The table is two delay counts a note, and the firmware's loop turns
 into a pitch: tones() works that out from the ROM itself, cycle for cycle. Every note
 here is one of those 42 and nothing else can be sent. The controller hears nothing
 while a note sounds, so each note stops a little before the next begins. pond.asm
-steps through build/tune.inc by the machine's timer.
+steps through build/tune.inc using the software work clock.
 
 Checked on the emulated controller, which runs that same ROM: with --probe this writes
 all 42 notes in turn; run.py --test probe --wav records them and tunecheck.py --probe

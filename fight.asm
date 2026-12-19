@@ -226,6 +226,7 @@ elapse4:                   ; the same at quarter speed, for long waits
     ret
 
 world:
+    call basebeat
     call playerturn
     ld ix,foes
     ld b,FOES
@@ -395,6 +396,8 @@ autopilot:
 
 ; One shot: turn, light the beam, resolve the hit at once.
 shoot:
+    ld a,48
+    call charge
     ld a,(beam)
     cp 2
     call nc,quench
@@ -630,6 +633,8 @@ foe:
     pop iy
     ret
 .alive:
+    ld a,2
+    call charge
     call toward
     ld (ix+E_FACE),a
     ld b,a
@@ -726,6 +731,8 @@ launch:
     ld a,48
     jp tone
 orb:
+    ld a,2
+    call charge
     ld a,(dt8)
     srl a
     add a,(ix+E_T)
@@ -1312,6 +1319,9 @@ present:
     mark 0dah
     call SWING
     mark 0deh
+    ; The long repaint must not turn into a leap on the next frame.
+    ld hl,(mtime)
+    ld (past),hl
     ld a,(view)
     call STARS
     call GAME+24           ; discard the previous view's water mask
@@ -1892,6 +1902,8 @@ ay1: dw 0
 ; The controller draws the laser itself: a white core in a black sheath that
 ; thins and breaks up over three frames.
 burn:
+    ld a,13
+    call charge
     ld a,(beam)
     dec a
     add a,a

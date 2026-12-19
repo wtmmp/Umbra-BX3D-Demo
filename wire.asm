@@ -457,7 +457,7 @@ wlines:
 .group:
     ld a,iyh
     and 1
-    call z,PONDEX
+    call z,linebeat
     call pump
     call wbyte
     ld iyl,8
@@ -465,7 +465,7 @@ wlines:
 .next:
     dec iyh
     jr nz,.group
-    call PONDEX
+    call linebeat
     call pump
     call wbyte
     ld iyl,NL & 7

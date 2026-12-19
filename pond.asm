@@ -64,6 +64,8 @@ step:
     or a
     jr z,.out
 .render:
+    ld a,32
+    call charge
     call shade
     call paint
     ld a,1
@@ -84,6 +86,8 @@ step:
 ; A five-point signed sum stays within +/-125. Limit the output before
 ; returning it to the field. The first and last rows and columns stay zero.
 solve:
+    ld a,10
+    call charge
     ; SP reads a pair from the left neighbour. DE reads the right
     ; column and HL slides over the three values in the centre.
     ; The other register bank retains the output and both lookups.
@@ -878,12 +882,6 @@ newview:
     ld (PVIEW+1),a
     ld (RBOX),a
     ld (POKES),a
-    ld a,0c3h              ; the tune takes the place of the game's own bleeps: where the
-    ld (sound),a           ; program sent a bleep's bytes on it now keeps the tune's time,
-    ld hl,PONDEX
-    ld (sound+1),hl
-    ld a,0c9h
-    ld (tone),a            ; and nothing else asks for a note
     ret
 ; The demonstration's opening: where the pilot walks, and what it does on arriving.
 ; Returns A = 0 when the script has run out, otherwise 128, plus 1 when the pilot
@@ -1120,17 +1118,12 @@ steps:
 ; is a semitone higher; 32 is a rest), and how long (31 plus the length in steps of
 ; 20.48 ms). The controller listens to nothing while a note sounds, so every note ends
 ; a little before the next is due, and a byte is only sent once the last was taken.
-; The tune keeps its time by the machine's own timer and not by the picture, and this
-; is called several times an update.
+ ; The short service intervals also keep the wave solver in time.
 music:
-    ld a,80h
-    out (83h),a
-    in a,(82h)
-    in a,(82h)             ; steps of 512 us, counting down
-    ld b,a
+    ld a,(mtime)
     ld hl,mpast
-    ld a,(hl)
-    sub b
+    ld b,a
+    sub (hl)
     ld (hl),b
     ld c,a                 ; steps since the last call
     ld hl,(rclock)

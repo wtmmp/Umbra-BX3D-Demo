@@ -12,6 +12,17 @@ local low={} do local lo=io.open(builddir..'pondlow.inc','r') if lo then for lin
 local function ripple() return low.RBOX and ram:read_u8(low.RBOX) or 0 end          -- is a ripple's picture on the screen
 local function boxes() local o={} for _,j in ipairs({0,4,3}) do local a=sy.OBJ+32*j o[#o+1]=string.format('%d:%02x%02x.%02x-%02x.%02x-%02x',ram:read_u8(a),ram:read_u8(a+1),ram:read_u8(a+4),ram:read_u8(a+13),ram:read_u8(a+14),ram:read_u8(a+15),ram:read_u8(a+16)) end return table.concat(o,' ') end
 local entry,start,active,swing,writes,burst,peak,faults,images=nil,nil,nil,0,0,0,0,0,0
+local samples=0
+timertrap=bus:install_read_tap(0x82,0x82,'timer fault test',function(p,v)
+    if entry then samples=samples+1 if stuck then return 255 end end
+end)
+if busy then
+    busytrap=bus:install_read_tap(0x41,0x41,'busy speaker',function(p,v)
+        if entry then return v|2 end
+    end)
+end
+local timing=io.open(dir..'runtime.tsv','w')
+timing:write('time\tdt\tlock\tcool\tclockreads\twaveclock\n')
 local bootio,playio,motors=0,0,0
 -- Sample the real Z80 routine at its CALL and RET. The taps only observe.
 local water,startstep,inputid,xin,yin,pressure,lastredraw=io.open(dir..'water.tsv','w')
@@ -124,7 +135,31 @@ if cadence~='' then
         if start and pc>=sy['lake.step'] and pc<sy['lake.step.time'] then return tick('W',v) end
     end)
 end
+local meters={}
 if boxeslog then
+    local cost=io.open(dir..'cost.tsv','w')
+    local labels={'foe.alive','orb','lake.solve','lake.step.render','shoot','burn','comp.stream','cel.overlay','cells','layers','moving','wake','spin'}
+    cost:write(table.concat(labels,'\t')..'\n')
+    meters.values={}
+    function meters:log()
+        local row={}
+        for i,k in ipairs(labels) do row[i]=meters.values[k] or 0 end
+        cost:write(table.concat(row,'\t')..'\n')
+        meters.values={}
+    end
+    local function hit(k,n) meters.values[k]=(meters.values[k] or 0)+(n or 1) end
+    for i=1,8 do
+        local k=labels[i]
+        local a=assert(sy[k],k)
+        meters[k]=ram:install_read_tap(a,a,k,function(p,v)
+            if start and cpu.state.PC.value==a then
+                hit(k)
+                if k=='comp.stream' then hit('cells',ram:read_u8(sy.RH)*ram:read_u8(sy.RW)) end
+                if k=='cel.overlay' then hit('layers',ram:read_u8(sy.OROWS)*ram:read_u8(sy.OCOLS)) end
+            end
+        end)
+    end
+    meters.hit=hit
     local rectangles=io.open(dir..'rects.tsv','w')
     boxesprobe=ram:install_read_tap(sy.VIEWRES,sy.VIEWRES+1024,'damage',function(p,v)
         if p==sy['stage.vfill'] and p==cpu.state.PC.value then
@@ -208,6 +243,8 @@ tap=bus:install_write_tap(0xf0,0xf0,'marks',function(p,v)
         for i=0,2 do orbs=orbs+ram:read_u8(sy.orbs+16*i) end
         local s={}
         for _,n in ipairs(watch) do s[#s+1]=ram:read_u8(sy[n]) end
+        if boxeslog then meters.hit('moving',ram:read_u8(sy.walk)~=255 and 1 or 0) meters.hit('wake',ram:read_u8(sy['lake.live'])~=0 and 1 or 0) meters.hit('spin',swing>0 and 1 or 0) meters:log() end
+        timing:write(string.format('%.6f\t%d\t%d\t%d\t%d\t%d\n',active-start,ram:read_u8(sy.dt),ram:read_u8(sy.aiming),ram:read_u8(sy.hero+12),samples,ram:read_u16(sy['lake.rclock'])))
         log:write(string.format('%.6f\t%.4f\t%d\t%d\t%.2f\t%d\t%d\t%d\t%d\t%d\t%d\t%s\n',active-start,1000*(now()-active),rmw-(uframe or rmw),writes,swing,(x~=lastx or z~=lastz) and 1 or 0,foes,orbs,ram:read_u8(sy.hero+7),x,z,table.concat(s,'\t')..'\t'..ram:read_u16(sy.JUMP)..'\t'..ripple()))
         lastx,lastz=x,z active=nil
         updates=(updates or 0)+1

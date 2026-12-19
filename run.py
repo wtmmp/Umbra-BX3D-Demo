@@ -17,12 +17,12 @@ p.add_argument('--dump', default='', help='seconds at which to save all RAM bank
 p.add_argument('--check', type=int, default=0, help='save every Nth completed update for verify.py')
 p.add_argument('--boot-film', action='store_true')
 
-p.add_argument('--cadence',default='',help='record, or a prior timing run name for benchmarking')
 p.add_argument('--boxes',action='store_true')
+p.add_argument('--stuck',action='store_true',help='force timer input to a static high level')
+p.add_argument('--busy',action='store_true',help='hold speaker busy')
+p.add_argument('--image',type=Path,help='boot a locally supplied compatible floppy image')
 a = p.parse_args()
-if a.cadence:
-    if not a.test or a.film or a.wake or a.keys: p.error('Timing replay is only for unattended profiling')
-    if not re.fullmatch('[a-z0-9_-]+',a.cadence): p.error('invalid run name')
+if (a.stuck or a.busy) and not a.test: p.error('test only')
 if a.wake:
     if not a.test or a.seconds < 20: p.error('--wake requires --test and at least 20 seconds')
     a.film=True
@@ -37,10 +37,10 @@ local esc=m.input:code_from_token('KEYCODE_ESC')
 quit=emu.add_machine_frame_notifier(function() if m.input:code_pressed(esc) then m:exit() end end)
 """
 SCRATCH.mkdir(parents=True, exist_ok=True)
-with tempfile.TemporaryDirectory(prefix='orbit64crown-', dir=SCRATCH) as tmp:
+with tempfile.TemporaryDirectory(prefix='orbit64pulse-', dir=SCRATCH) as tmp:
     d = Path(tmp); (d / 'cfg').mkdir()
     (d / 'cfg/dmv.cfg').write_text('<mameconfig version="10"><system name="dmv"><input><port tag=":CONFIG" type="CONFIG" mask="1" defvalue="1" value="0" /></input></system></mameconfig>')
-    shutil.copyfile(SOURCE / 'dist/ORBIT64C.IMD', d / 'a.imd')
+    shutil.copyfile(a.image or SOURCE / 'dist/ORBIT64P.IMD', d / 'a.imd')
     cmd = [MAME, 'dmv', '-bios', a.bios, '-slot7a', '', '-slot1', '', '-slot2', '', '-rompath', ROMS, '-flop1', d / 'a.imd',
            '-skip_gameinfo', '-autoboot_delay', '0', '-autoboot_script', d / 'run.lua', '-homepath', d, '-cfg_directory', d / 'cfg', '-nvram_directory', d / 'nvram',
            '-snapshot_directory', d, '-nomouse', '-nofilter', '-view', 'screen 0 pixel']
@@ -57,8 +57,7 @@ with tempfile.TemporaryDirectory(prefix='orbit64crown-', dir=SCRATCH) as tmp:
     keys = [(float(t), k) for t, k in (x.split(':')[:2] for x in a.keys.split(',') if x)]
     L = 'local dir=%r\nlocal sy={%s}\nlocal keys={%s}\nlocal stills={%s}\nlocal dumps={%s}\nlocal duration=%g\nlocal film=%s\nlocal bootfilm=%s\nlocal every=%d\n' % (
         d.as_posix() + '/', ','.join(f'["{k}"]={v}' for k, v in sym.items()), ','.join('{%g,"%s"}' % k for k in keys), a.stills, a.dump, a.seconds, str(a.film).lower(), str(a.boot_film).lower(), a.check)
-    timing=a.cadence if a.cadence in ('','record') else (ROOT/'evidence'/a.cadence).as_posix()
-    L += "local cadence=%r\n" % timing
+    L += "local stuck=%s\nlocal busy=%s\nlocal cadence=''\n" % (str(a.stuck).lower(),str(a.busy).lower())
     L += "local boxeslog=%s\n"%str(a.boxes).lower()
     L += "local builddir=%r\n" % ((SOURCE / 'build').as_posix() + '/')
     (d / 'run.lua').write_text(L + (ROOT / 'trace.lua').read_text())
