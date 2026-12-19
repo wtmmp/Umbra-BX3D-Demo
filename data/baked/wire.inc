@@ -1,0 +1,7 @@
+NV equ 126
+NL equ 115
+SETLEN equ 393
+VB equ 15
+WSETS equ 48
+NRIM equ 20
+DOWNRIGHT equ 0

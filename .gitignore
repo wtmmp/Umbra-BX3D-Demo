@@ -1,0 +1,11 @@
+/build/
+/dist/
+/evidence/
+/roms/
+*.imd
+*.IMD
+*.img
+*.IMG
+*.zip
+__pycache__/
+*.pyc
